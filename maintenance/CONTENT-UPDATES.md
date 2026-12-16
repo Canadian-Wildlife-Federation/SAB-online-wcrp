@@ -2,16 +2,20 @@
 
 ## One-time setup
 
-Clone the repository with Git or download and extract its ZIP. Git is needed to
-commit/push contributions. Install Docker Desktop and use Linux containers (WSL 2
-on Windows). Start Docker and wait for **Engine running**. Internet access is needed
-for the first environment build. Check `CHANGELOG.md` before publishing.
+Content editors need access to the GitHub repository and its Netlify QA branch
+site. They can edit source files in GitHub or with a local text editor, then push
+the branch. Docker, R, Python, and Quarto are not required on their computers.
+
+Maintainers who want a local preview can clone the repository, install Docker
+Desktop with Linux containers (WSL 2 on Windows), and wait for **Engine running**.
+Internet access is needed for the first image build. Check `CHANGELOG.md` before
+publishing.
 
 Use the RStudio helper below, or open a terminal in the checkout and run
 `docker compose build book`. You can edit in RStudio, VS Code, or another editor;
 Docker provides the R/Python/Quarto versions used to render the book.
 
-## Using RStudio (recommended for RStudio users)
+## Using RStudio for optional local preview
 
 1. Open `sab-quarto.Rproj` from the downloaded/cloned folder.
 2. Edit the QMD files, CSVs, or figures, then **save your changes**. The helper reads
@@ -63,35 +67,34 @@ project maintainer for help; the helper will not stop unrelated services.
 
 ## Every update
 
-RStudio users can use `source("scripts/preview.R")` in place of terminal steps 5–6
-below, and `source("scripts/stop-preview.R")` for step 7. The review/commit steps
-are the same for both workflows.
-
-1. Check `git status`, preserve uncommitted work, and pull the team's changes.
+1. Create a QA branch from `main`, or update the current QA branch. Preserve
+   uncommitted work and pull the team's changes if working locally.
 2. Edit `index.qmd` or the relevant `content/*.qmd`. Preserve cross-reference labels
    such as `#tbl-...`, `#fig-...`, and `@...` unless changing references intentionally.
 3. Update tables in `content/data/Table*.csv`, retaining required column names.
    Editing tracking spreadsheets alone does not update published tables.
 4. Update figures in `content/images/` and corresponding captions/dates as needed.
-5. Run `docker compose run --rm book` and wait for success. Then run
-   `docker compose run --rm book python scripts/check-render.py`. If either fails,
-   do not publish the partially generated `_book`; fix the cause and rerender.
-6. Run `docker compose up preview`, open <http://localhost:8000>, and review changed
-   chapters, tables, figures, links, and navigation.
-7. Stop preview with Ctrl+C, then run `docker compose down`.
-8. Review and stage the intended source files plus all generated output:
+5. Commit and push only the intended source changes. For a local checkout:
 
    ```powershell
    git diff --stat
    git add index.qmd content _quarto.yml references.bib style.css
-   git add -A _book
    git diff --cached --stat
    git commit -m "Update PEI restoration plan content"
    git push
    ```
 
-   The source staging command is an example; stage only your intended changes.
-9. Check the Netlify deployment and public website after the push.
+   The staging command is an example; stage only files you changed. Do not stage
+   `_book/`; GitHub Actions updates it after a successful render.
+6. In GitHub Actions, wait for **Render QA branches** to pass and for its rendered
+   output commit to appear on the branch. If rendering fails, fix the source and
+   push again. The previous Netlify branch site stays in place.
+7. Open the Netlify branch URL and review the changed chapters, tables, figures,
+   links, and navigation. When approved, merge the branch into `main` manually.
+   The merge carries both source and rendered HTML.
+
+Maintainers may use `source("scripts/preview.R")` or `docker compose run --rm book`
+for a local preview before pushing. The local helper never commits or publishes.
 
 Never edit `_book` directly. Edit references in `references.bib`, navigation in
 `_quarto.yml`, and table formatting in `content/Rscripts/table_formatting.R`.
@@ -112,17 +115,23 @@ An API outage should fail visibly; do not silently publish stale replacement dat
 ## Netlify
 
 The repository specifies the root base directory, `_book` as the publish directory,
-and a command that only checks `_book/index.html` exists. In Netlify, confirm the connected repository, production branch, and
-root base directory. Keep the existing GitHub connection. Netlify should serve the
-committed HTML without rendering Quarto or installing Python. Python's lock lives
-under `docker/` to avoid root `requirements.txt` autodetection. File settings
-override corresponding dashboard settings; account settings have not been verified.
+and a command that only checks `_book/index.html` exists. The custom ignore command
+skips QA branch and Deploy Preview builds for source-only commits; Netlify publishes
+after GitHub Actions commits changed `_book/` files. Production builds retain their
+previous behavior. Keep the existing GitHub connection and branch deploy settings.
+Netlify serves committed HTML without rendering Quarto or installing Python.
+Python's lock lives under `docker/` to avoid root `requirements.txt` autodetection.
+File settings override corresponding dashboard settings; account settings have not
+been verified.
 
 ## Recovery
 
 For a bad deployment, use Netlify rollback or revert the associated commit,
 including `_book`, and push the revert. Rerendering old source against changed live
 data is not an exact rollback.
+
+If an Actions render fails, inspect its log, fix the source, and push again. No
+generated commit is made on failure, so the earlier branch site remains live.
 
 If Docker cannot reach its engine, use the system-tray **Quit Docker Desktop**,
 reopen it, and wait for the engine. Closing the window alone may leave the backend

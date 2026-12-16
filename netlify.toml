@@ -1,5 +1,6 @@
 [build]
-    # Quarto is rendered locally in Docker; Git contains the finished website.
+    # GitHub Actions renders QA branches; Netlify publishes committed HTML.
     base = "."
     publish = "_book"
     command = "test -f _book/index.html"
+    ignore = "bash ./scripts/netlify-ignore-build.sh"

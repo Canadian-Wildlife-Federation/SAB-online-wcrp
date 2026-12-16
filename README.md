@@ -1,14 +1,29 @@
 ﻿# Northeastern PEI Watershed Connectivity Restoration Plan
 
 This Canadian Wildlife Federation project publishes a **Quarto book**. Edit the
-source, render locally, review, and push the source **and `_book/`** to GitHub.
-Netlify publishes the committed HTML.
+source on a QA branch and push it to GitHub. GitHub Actions renders the book in
+Docker, commits `_book/` to that branch, and Netlify updates its branch site.
+Review that site before manually merging the branch into `main`. Content editors
+do not need Docker, R, Python, or Quarto on their computers.
 
 The Docker build and all ten chapters have been validated locally. Visual review
 and the first Netlify deployment remain user steps; see the
 [validation record](maintenance/CHANGELOG.md).
 
-## Build and review
+## QA branch updates
+
+1. Create or update a branch from `main`, and edit the source files listed below.
+2. Commit and push only the source changes. Do not edit or stage `_book/`.
+3. Wait for **Render QA branches** in GitHub Actions to finish. It commits the
+   validated HTML back to the same branch if the output changed.
+4. Review the branch URL in Netlify, then merge to `main` when approved. The merge
+   includes the generated HTML; no local render is required.
+
+If rendering fails, GitHub Actions does not commit output, and the previous branch
+site remains available. See the [content update guide](maintenance/CONTENT-UPDATES.md)
+for the full workflow.
+
+## Optional local build and review
 
 ### From RStudio
 

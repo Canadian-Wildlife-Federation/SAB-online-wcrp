@@ -1,0 +1,77 @@
+name: Render QA branches
+
+on:
+  push:
+    branches-ignore:
+      - main
+    paths-ignore:
+      - _book/**
+      - maintenance/**
+      - README.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    if: github.ref_type == 'branch' && github.ref_name != 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build renderer and render book
+        run: |
+          rm -rf _book
+          docker compose build book
+          docker compose run --rm -T book
+          docker compose run --rm -T book python scripts/check-render.py
+      - name: Save rendered book
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-book
+          path: _book/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
+  commit-render:
+    needs: render
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Ensure branch has not advanced
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "Branch advanced during rendering; a newer run will publish it."
+            exit 1
+          fi
+      - name: Replace previous output with validated render
+        run: rm -rf _book
+      - uses: actions/download-artifact@v4
+        with:
+          name: rendered-book
+          path: _book/
+      - name: Commit rendered output
+        run: |
+          test -f _book/index.html
+          git add -A _book
+          if git diff --cached --quiet -- _book; then
+            echo "Rendered output is unchanged."
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Render book for ${GITHUB_SHA:0:12}" -- _book
+          git push origin "HEAD:${GITHUB_REF_NAME}"
