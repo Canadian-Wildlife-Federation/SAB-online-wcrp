@@ -20,10 +20,15 @@ The `.dockerignore` allowlist excludes source, local environments, Git history,
 data, and credentials from the image. Source is mounted at runtime. No Netlify
 token is needed for the existing Git-based publication workflow.
 
-For QA branches, GitHub Actions builds this image, renders a clean `_book`, checks
-the output, and commits only generated files back to that branch. Netlify continues
-to publish its normal Git-based branch site. The render job has read-only GitHub
-access; a separate job receives temporary write access to commit validated output.
+For QA branches, GitHub Actions looks for a private renderer image in GitHub
+Container Registry tagged with a hash of `Dockerfile`, `.dockerignore`,
+`compose.yaml`, `renv.lock`, and `docker/requirements.lock.txt`. If it exists,
+the workflow pulls it; otherwise it builds and publishes it. Source is mounted
+at runtime, so content edits do not rebuild the image. GitHub Actions still
+renders a clean `_book`, checks the output, and commits only generated files back
+to that branch. Netlify continues to publish its normal Git-based branch site.
+The image job has temporary package write access, the render job has package read
+access, and a separate job has temporary repository write access to commit output.
 Production remains a manual merge of the reviewed branch into `main`.
 
 ## Locally validated toolchain

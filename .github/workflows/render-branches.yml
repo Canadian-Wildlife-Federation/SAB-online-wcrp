@@ -18,18 +18,68 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  render:
+  renderer-image:
     if: github.ref_type == 'branch' && github.ref_name != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.name }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build renderer and render book
+      - name: Name image from build inputs
+        id: image
+        env:
+          REPOSITORY: ${{ github.repository }}
+          INPUT_HASH: ${{ hashFiles('Dockerfile', '.dockerignore', 'compose.yaml', 'renv.lock', 'docker/requirements.lock.txt') }}
+        run: |
+          image="ghcr.io/${REPOSITORY,,}-renderer:deps-${INPUT_HASH}"
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+      - name: Sign in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Reuse or publish renderer image
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          if docker pull "$IMAGE"; then
+            echo "Reusing renderer image $IMAGE"
+          else
+            docker compose build book
+            docker tag sab-wcrp-renderer:local "$IMAGE"
+            docker push "$IMAGE"
+          fi
+
+  render:
+    if: github.ref_type == 'branch' && github.ref_name != 'main'
+    needs: renderer-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Sign in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Pull renderer image
+        env:
+          IMAGE: ${{ needs.renderer-image.outputs.image }}
+        run: |
+          docker pull "$IMAGE"
+          docker tag "$IMAGE" sab-wcrp-renderer:local
+      - name: Render and validate book
         run: |
           rm -rf _book
-          docker compose build book
           docker compose run --rm -T book
           docker compose run --rm -T book python scripts/check-render.py
       - name: Save rendered book

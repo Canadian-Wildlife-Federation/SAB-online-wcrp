@@ -50,6 +50,7 @@ COPY docker/requirements.lock.txt /tmp/requirements.txt
 RUN uv pip sync --python /opt/venv/bin/python --require-hashes /tmp/requirements.txt
 
 FROM python-dependencies AS renderer
+LABEL org.opencontainers.image.source="https://github.com/Canadian-Wildlife-Federation/SAB-online-wcrp"
 COPY renv.lock /tmp/renv.lock
 RUN Rscript --vanilla -e 'renv::restore(lockfile="/tmp/renv.lock", library="/opt/R/library", prompt=FALSE)'
 # Rocker's Renviron.site otherwise puts its bundled libraries before R_LIBS_USER.

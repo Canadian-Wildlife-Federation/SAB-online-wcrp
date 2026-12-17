@@ -6,6 +6,12 @@ Docker, commits `_book/` to that branch, and Netlify updates its branch site.
 Review that site before manually merging the branch into `main`. Content editors
 do not need Docker, R, Python, or Quarto on their computers.
 
+GitHub Actions reuses a private renderer image from GitHub Container Registry for
+content updates. It builds a new image only when the Docker build inputs change:
+`Dockerfile`, `.dockerignore`, `compose.yaml`, `renv.lock`, or
+`docker/requirements.lock.txt`. The book itself is still rendered on every source
+update.
+
 The Docker build and all ten chapters have been validated locally. Visual review
 and the first Netlify deployment remain user steps; see the
 [validation record](maintenance/CHANGELOG.md).
